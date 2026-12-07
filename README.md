@@ -702,3 +702,111 @@ plot(
 ```
 
 ![](README_files/figure-gfm/unnamed-chunk-24-1.png)<!-- -->
+
+``` r
+# ================================================================
+# CONSTRUÇÃO DO BANCO DE DADOS SIF OCO-2 — 2025
+# ================================================================
+
+# 1. Carregar a biblioteca necessária
+library(ncdf4)
+
+
+# 2. Localizar os arquivos NetCDF do OCO-2 referentes a 2025
+
+arquivos_sif <- list.files(
+  path = "data-raw/OCO2_SIF_2025",
+  pattern = "\\.nc4$",
+  full.names = TRUE,
+  recursive = TRUE
+)
+
+# Excluir o arquivo referente a 31/12/2024
+arquivos_sif <- arquivos_sif[
+  !grepl("oco2_LtSIF_241231", basename(arquivos_sif))
+]
+
+
+# 3. Extrair as variáveis dos arquivos NetCDF
+
+dados_sif_2025 <- lapply(seq_along(arquivos_sif), function(i) {
+
+  # Abrir o arquivo NetCDF
+  nc <- nc_open(arquivos_sif[i])
+
+  # Garantir o fechamento do arquivo após a leitura
+  on.exit(nc_close(nc), add = TRUE)
+
+  # Extrair e organizar as variáveis
+  dados <- data.frame(
+    time = as.POSIXct(
+      ncvar_get(nc, "Delta_Time"),
+      origin = "1990-01-01",
+      tz = "UTC"
+    ),
+    sza = ncvar_get(nc, "SZA"),
+    vza = ncvar_get(nc, "VZA"),
+    saz = ncvar_get(nc, "SAz"),
+    vaz = ncvar_get(nc, "VAz"),
+    longitude = ncvar_get(nc, "Longitude"),
+    latitude = ncvar_get(nc, "Latitude"),
+    sif740 = ncvar_get(nc, "SIF_740nm"),
+    sif740_uncertainty = ncvar_get(nc, "SIF_Uncertainty_740nm"),
+    daily_sif740 = ncvar_get(nc, "Daily_SIF_740nm"),
+    daily_sif757 = ncvar_get(nc, "Daily_SIF_757nm"),
+    daily_sif771 = ncvar_get(nc, "Daily_SIF_771nm"),
+    quality_flag = ncvar_get(nc, "Quality_Flag")
+  )
+
+  # Manter o horário de Brasília na representação das datas
+  attr(dados$time, "tzone") <- "America/Sao_Paulo"
+
+  # Aplicar os mesmos limites geográficos do banco antigo
+  dados <- dados |>
+    dplyr::filter(
+      longitude >= -75,
+      longitude <= -30,
+      latitude >= -35,
+      latitude <= 6
+    )
+
+  
+
+  dados
+})
+
+
+# 4. Reunir todas as observações em um único banco de dados
+
+sif_brasil_2025 <- dplyr::bind_rows(dados_sif_2025)
+
+# Remover a lista intermediária e liberar memória
+rm(dados_sif_2025)
+gc()
+
+
+# 5. Verificar a estrutura e o período do banco
+
+# Número total de observações
+nrow(sif_brasil_2025)
+
+# Período das observações
+range(sif_brasil_2025$time)
+
+# Estrutura das variáveis
+str(sif_brasil_2025)
+
+# Visualizar as primeiras observações
+head(sif_brasil_2025)
+
+
+# 6. Salvar o banco de dados no formato RDS
+
+saveRDS(
+  sif_brasil_2025,
+  "data-raw/data-set-sif-br-2025.rds"
+)
+
+# Verificar se o arquivo foi salvo corretamente
+file.exists("data-raw/data-set-sif-br-2025.rds")
+```
