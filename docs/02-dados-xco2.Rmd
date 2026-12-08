@@ -1,0 +1,140 @@
+---
+title: "Preparação dos dados de XCO₂"
+author: "Evelyn Lacerda"
+date: "2026-12-08"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    theme: flatly
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE
+)
+
+knitr::opts_knit$set(
+  root.dir = normalizePath("..")
+)
+```
+
+# Carregamento das bibliotecas
+
+```{r}
+library(tidyverse)
+library(sf)
+
+source("R/meus-temas.R")
+```
+
+# Carregamento das bases espaciais
+
+Nesta etapa, são recuperados os objetos espaciais construídos anteriormente no documento de preparação dos mapas.
+
+```{r}
+brasil <- readRDS("data/brasil.rds")
+biomas <- readRDS("data/biomas.rds")
+regioes <- readRDS("data/regioes.rds")
+centro_sul <- readRDS("data/centro_sul.rds")
+```
+
+# Preparação do banco de dados de XCO₂
+
+Leitura dos dados brutos, correção do ano e aplicação dos filtros.
+
+```{r}
+# Correção temporal de 20 anos do banco original
+
+df <- read_rds("data-raw/data-set-xco2-br.rds") |> 
+  mutate(year = year - 20) |> 
+  filter(
+    year > 2014,
+    xco2_quality_flag == 0
+  )
+```
+
+# Inspeção da estrutura do banco de dados
+
+Visualização das variáveis, dos tipos de dados e de alguns registros.
+
+```{r}
+glimpse(df)
+```
+
+# Seleção de uma amostra aleatória
+
+Seleção de 1.000 observações para verificar a distribuição espacial dos pontos amostrados em relação à região de estudo.
+
+```{r}
+df_amostra <- df |> 
+  sample_n(1000)
+```
+
+# Distribuição espacial dos pontos de XCO₂
+
+## Distribuição nos biomas brasileiros
+
+Sobreposição dos pontos amostrados às áreas dos biomas brasileiros para verificar sua distribuição geográfica.
+
+```{r}
+biomas |> 
+  ggplot() +
+  geom_sf(
+    aes(fill = name_biome),
+    color = "#1a1a2e",
+    linewidth = 0.4
+  ) +
+  scale_fill_manual(
+    values = biome_colors,
+    name = "Bioma"
+  ) +
+  theme_minimal() +
+  geom_point(
+    data = df_amostra,
+    aes(longitude, latitude),
+    color = "gray",
+    size = 1
+  )
+```
+
+## Distribuição nas grandes regiões brasileiras
+
+Sobreposição dos pontos amostrados às cinco grandes regiões brasileiras.
+
+```{r}
+regioes |> 
+  ggplot() +
+  geom_sf(
+    aes(fill = name_region),
+    color = "#1a1a2e",
+    linewidth = 0.5
+  ) +
+  scale_fill_manual(
+    values = region_colors,
+    name = "Região"
+  ) +
+  theme_minimal() +
+  geom_point(
+    data = df_amostra,
+    aes(longitude, latitude),
+    color = "gray",
+    size = 1
+  )
+```
+
+# Conversão do banco de dados de XCO₂ em objeto espacial (sf)
+
+Transformação das coordenadas geográficas em uma geometria de pontos, mantendo as colunas originais do banco de dados.
+
+```{r}
+df_sf <- df |> 
+  st_as_sf(
+    coords = c("longitude", "latitude"),
+    crs = 4326,
+    remove = FALSE
+  )
+```

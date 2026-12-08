@@ -1,0 +1,96 @@
+---
+title: "Agregação das bases de dados"
+author: "Evelyn Lacerda"
+date: "2026-12-08"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    theme: flatly
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE
+)
+
+knitr::opts_knit$set(
+  root.dir = normalizePath("..")
+)
+```
+
+# Carregamento das bibliotecas
+
+```{r}
+library(tidyverse)
+library(sf)
+```
+
+# Carregamento da área de estudo
+
+Nesta etapa, é recuperado o objeto espacial correspondente à região geoeconômica Centro-Sul do Brasil, construído anteriormente no documento de preparação dos mapas.
+
+```{r}
+centro_sul <- readRDS("data/centro_sul.rds")
+```
+
+# Construção da grade espacial
+
+Construção de uma grade regular de pontos com espaçamento de 0,25° para a região Centro-Sul do Brasil.
+
+```{r}
+# Definir a resolução da grade
+dist <- 0.25
+
+# Obter os limites do Centro-Sul
+limites <- st_bbox(centro_sul)
+
+# Criar a grade de coordenadas
+grid_cs <- expand.grid(
+  lon = seq(limites["xmin"], limites["xmax"], by = dist),
+  lat = seq(limites["ymin"], limites["ymax"], by = dist)
+) |>
+  st_as_sf(coords = c("lon", "lat"), crs = st_crs(centro_sul), remove = FALSE) |>
+  st_filter(centro_sul)
+
+
+# Visualizar a grade sobre o Centro-Sul
+ggplot() +
+  geom_sf(data = centro_sul, fill = "white", color = "black") +
+  geom_sf(data = grid_cs, color = "red", size = 1) +
+  theme_void()
+```
+
+# Filtragem dos pontos da grade
+
+```{r}
+# Filtrar os pontos da grade dentro dos limites do Centro-Sul
+grid_cs_cut <- grid_cs |>
+  st_filter(centro_sul)
+```
+
+# Visualização da grade espacial
+
+```{r}
+plot(
+  grid_cs_cut$lon,
+  grid_cs_cut$lat,
+  pch = 20,
+  cex = 0.3,
+  asp = 1
+)
+```
+
+# Salvamento da grade espacial
+
+A grade espacial é armazenada no formato RDS para utilização nas próximas etapas de agregação das bases de dados.
+
+```{r}
+saveRDS(
+  grid_cs_cut,
+  "data/grid_cs_cut.rds"
+)
+```
