@@ -509,3 +509,14 @@ saveRDS(centro_sul, "data/centro_sul.rds")
 saveRDS(biomas_cs, "data/biomas_cs.rds")
 saveRDS(estados_cs, "data/estados_cs.rds")
 ```
+
+
+```{r}
+# library(patchwork)
+# 
+# (map_biomes /map_regioes) | map_country
+# 
+# 
+
+```
+

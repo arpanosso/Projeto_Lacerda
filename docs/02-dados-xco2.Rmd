@@ -14,7 +14,8 @@ output:
 knitr::opts_chunk$set(
   echo = TRUE,
   message = FALSE,
-  warning = FALSE
+  warning = FALSE,
+  error = FALSE
 )
 
 knitr::opts_knit$set(
@@ -27,7 +28,6 @@ knitr::opts_knit$set(
 ```{r}
 library(tidyverse)
 library(sf)
-
 source("R/meus-temas.R")
 ```
 
@@ -48,8 +48,7 @@ Leitura dos dados brutos, correção do ano e aplicação dos filtros.
 
 ```{r}
 # Correção temporal de 20 anos do banco original
-
-df <- read_rds("data-raw/data-set-xco2-br.rds") |> 
+data_set_xco2 <- read_rds("data-raw/data-set-xco2-br.rds") |> 
   mutate(year = year - 20) |> 
   filter(
     year > 2014,
@@ -62,15 +61,22 @@ df <- read_rds("data-raw/data-set-xco2-br.rds") |>
 Visualização das variáveis, dos tipos de dados e de alguns registros.
 
 ```{r}
-glimpse(df)
+glimpse(data_set_xco2)
 ```
+
+# Anos presentes na base
+
+```{r}
+data_set_xco2$year |> unique()
+```
+
 
 # Seleção de uma amostra aleatória
 
 Seleção de 1.000 observações para verificar a distribuição espacial dos pontos amostrados em relação à região de estudo.
 
 ```{r}
-df_amostra <- df |> 
+df_amostra <- data_set_xco2 |> 
   sample_n(1000)
 ```
 
@@ -131,10 +137,92 @@ regioes |>
 Transformação das coordenadas geográficas em uma geometria de pontos, mantendo as colunas originais do banco de dados.
 
 ```{r}
-df_sf <- df |> 
+data_set_xco2_sf <- data_set_xco2 |> 
   st_as_sf(
     coords = c("longitude", "latitude"),
     crs = 4326,
     remove = FALSE
   )
+
+```
+
+## Filtrar apenas os pontos que caem dentro da faixa costeira terrestre e costeira_maritimo
+
+
+```{r}
+centro_sul <- st_transform(
+  centro_sul,
+  st_crs(data_set_xco2_sf)
+)
+st_crs(centro_sul)
+```
+## Retirando os polígonos para deixar o processamento mais rápidos
+```{r}
+# data_set_xco2 <- data_set_xco2_sf |> 
+#   sf::st_drop_geometry()
+```
+
+## Uso da função `def_pol` para classificar cada ponto em pertencente ou não ao polígono centro sul
+
+```{r, eval=TRUE}
+# # extraindo o polígono no crs 4326
+# pol_centro_sul <- centro_sul$geometry[[1]] |> as.matrix()
+# data_set_xco2_centro_sul <- data_set_xco2 |>
+#   mutate(
+#     flag_centro_sul = def_pol(longitude,latitude,pol_centro_sul)
+#   ) |> 
+#   filter(flag_centro_sul)
+# # Salvando os dados
+#write_rds(data_set_xco2_centro_sul,"data/data-set-xco2-centro-sul.rds")
+```
+
+## Verificando os pontos
+```{r}
+data_set_xco2_centro_sul <- read_rds("data/data-set-xco2-centro-sul.rds")
+biomas |> 
+  ggplot() +
+  geom_sf(
+    aes(fill = name_biome),
+    color = "#1a1a2e",
+    linewidth = 0.4
+  ) +
+  scale_fill_manual(
+    values = biome_colors,
+    name = "Bioma"
+  ) +
+  theme_minimal() +
+  geom_point(
+    data = data_set_xco2_centro_sul |> 
+      filter(flag_centro_sul,
+             year==2015) ,
+    aes(longitude, latitude),
+    color = "red",
+    size = 1
+  )
+```
+
+
+```{r, eval=TRUE}
+# ## Pontos na faixa costeira me 
+# data_set_xco2_sf_centro_sul <- sf::st_join(
+#   centro_sul,
+#   data_set_xco2_sf, # |>
+#     # dplyr::mutate(name_biome = "Costeiro Terrestre") |>
+#     # dplyr::select(name_biome, geometry),
+#   left = FALSE
+# )
+# write_rds(data_set_xco2_sf_centro_sul,"data/data_set_xco2_sf_centro_sul.rds")
+# glimpse(data_set_xco2_sf_centro_sul)
+# 
+# data_set_xco2_centro_sul <- read_rds("data/data_set_xco2_centro_sul.rds")
+# 
+# data_set_xco2_sf_centro_sul |> 
+#   filter(year == 2015, month == 1)|> 
+#   slice(1) |> 
+#   ggplot() +
+#   geom_sf(
+#     aes(fill = name_region),
+#     color = "#1a1a2e",
+#     linewidth = 0.5
+#   )
 ```
